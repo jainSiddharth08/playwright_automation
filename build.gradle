@@ -1,0 +1,95 @@
+plugins {
+    id 'java'
+    id 'idea'
+}
+
+group = 'com.demo'
+version = '1.0.0'
+
+java {
+    toolchain {
+        languageVersion = JavaLanguageVersion.of(21)
+    }
+}
+
+repositories {
+    mavenCentral()
+}
+
+ext {
+    playwrightVersion = '1.58.0'
+    testNgVersion = '7.9.0'
+    extentReportsVersion = '5.1.2'
+}
+
+dependencies {
+    implementation "com.microsoft.playwright:playwright:${playwrightVersion}"
+    testImplementation "org.testng:testng:${testNgVersion}"
+    testImplementation "com.aventstack:extentreports:${extentReportsVersion}"
+}
+
+tasks.withType(JavaCompile).configureEach {
+    options.encoding = 'UTF-8'
+}
+
+def configureSuite = { Test task, String suitePath ->
+    task.testClassesDirs = sourceSets.test.output.classesDirs
+    task.classpath = sourceSets.test.runtimeClasspath
+    task.useTestNG {
+        suites suitePath
+    }
+    task.systemProperties System.properties.findAll { key, value ->
+        ['browser', 'headless', 'baseUrl', 'slowMo', 'trace.enabled', 'defaultTimeout',
+         'navigationTimeout', 'viewportWidth', 'viewportHeight'].contains(key)
+    }
+    task.testLogging {
+        events 'passed', 'failed', 'skipped'
+        exceptionFormat 'short'
+        showStandardStreams = true
+    }
+}
+
+tasks.named('test', Test) {
+    description = 'Runs the default TestNG smoke suite.'
+    group = 'verification'
+    configureSuite(delegate, project.findProperty('suiteXmlFile') ?: 'src/test/resources/suites/testng-smoke.xml')
+}
+
+tasks.register('smoke', Test) {
+    description = 'Runs the smoke test suite.'
+    group = 'verification'
+    configureSuite(delegate, 'src/test/resources/suites/testng-smoke.xml')
+}
+
+tasks.register('regression', Test) {
+    description = 'Runs the regression test suite.'
+    group = 'verification'
+    configureSuite(delegate, 'src/test/resources/suites/testng-regression.xml')
+}
+
+tasks.register('installBrowsers', JavaExec) {
+    description = 'Installs Playwright browser binaries.'
+    group = 'playwright'
+    classpath = sourceSets.main.runtimeClasspath
+    mainClass = 'com.microsoft.playwright.CLI'
+    args 'install'
+}
+
+tasks.register('installBrowsersWithDeps', JavaExec) {
+    description = 'Installs Playwright browsers with OS dependencies for Linux agents.'
+    group = 'playwright'
+    classpath = sourceSets.main.runtimeClasspath
+    mainClass = 'com.microsoft.playwright.CLI'
+    args 'install', '--with-deps'
+}
+
+tasks.register('frameworkInfo') {
+    description = 'Prints the current framework runtime settings.'
+    group = 'help'
+    doLast {
+        println "Browser       : ${System.getProperty('browser', 'chromium')}"
+        println "Headless      : ${System.getProperty('headless', 'true')}"
+        println "Base URL      : ${System.getProperty('baseUrl', 'https://www.saucedemo.com')}"
+        println "Trace Enabled : ${System.getProperty('trace.enabled', 'true')}"
+    }
+}
