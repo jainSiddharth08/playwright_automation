@@ -1,0 +1,3 @@
+scenario,username,password,expectedTitle,expectedError,runMode
+VALID_LOGIN,standard_user,secret_sauce,Products,,Y
+INVALID_LOGIN,locked_out_user,secret_sauce,,"Epic sadface: Sorry, this user has been locked out.",Y
